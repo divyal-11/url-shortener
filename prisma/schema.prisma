@@ -7,8 +7,11 @@ datasource db {
 }
 
 model Url {
-  id          Int      @id @default(autoincrement())
-  shortCode   String   @unique
-  originalUrl String
-  createdAt   DateTime @default(now())
+  id            Int       @id @default(autoincrement())
+  shortCode     String    @unique
+  originalUrl   String
+  customAlias   Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
 }
