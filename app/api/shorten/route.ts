@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     where: { id: created.id },
     data: { shortCode: finalShortCode },
   });
-  
+
   const baseUrl = req.nextUrl.origin;
 
   return NextResponse.json({
@@ -71,3 +71,5 @@ export async function POST(req: NextRequest) {
     shortUrl: `${baseUrl}/${url.shortCode}`,
   });
 }
+
+
