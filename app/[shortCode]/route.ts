@@ -1,47 +1,68 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
+import { logClick } from "@/lib/logClick";
 
 export async function GET(
-    req: NextRequest,
-    { params }: { params: Promise<{ shortCode: string }> }
+  req: NextRequest,
+  { params }: { params: Promise<{ shortCode: string }> }
 ) {
-    const { shortCode } = await params;
+  // Next.js 16 gives route params as a Promise now — must await to get the actual value
+  const { shortCode } = await params;
 
-    //step 1: check redis first
-    const cachedUrl = await redis.get(`shortcode:${shortCode}`);
-    if(cachedUrl){
-        console.log("Fetching URL from redis cache");//cache hit - skip  postgres entirely
-        return NextResponse.redirect(cachedUrl);
-    }
+  // STEP 1: Check Redis first — this is the "fast path".
+  // If the short code was recently visited, its destination URL
+  // is already sitting in Redis and we skip Postgres entirely.
+  const cachedUrl = await redis.get(`shortcode:${shortCode}`);
 
-    //step 2: cache miss - fetch from postgres
-    console.log("Cache miss - fetching from postgres");
-    const url = await prisma.url.findUnique({
-        where: { shortCode },
-    });
+  if (cachedUrl) {
+    console.log("Fetching URL from redis cache"); // cache hit
+    return NextResponse.redirect(cachedUrl);
+  }
 
-    if (!url) {
-        return NextResponse.json({ error: "Short URL not found" }, { status: 404 });
-    }
+  // STEP 2: Cache miss — nothing in Redis, so fall back to Postgres,
+  // the real source of truth for this data.
+  console.log("Cache miss - fetching from postgres");
+  const url = await prisma.url.findUnique({
+    where: { shortCode },
+  });
 
-    if (!url.isActive) {
-        return NextResponse.json(
-            { error: "This link has been deactivated" },
-            { status: 403 }
-        );
-    }
+  // No row found at all — this short code has never existed.
+  if (!url) {
+    return NextResponse.json({ error: "Short URL not found" }, { status: 404 });
+  }
 
-    if (url.expiresAt && url.expiresAt < new Date()) {
-        return NextResponse.json(
-            { error: "This link has expired" },
-            { status: 410 }
-        );
-    }
+  // Row exists, but it was manually deactivated — block the redirect.
+  if (!url.isActive) {
+    return NextResponse.json(
+      { error: "This link has been deactivated" },
+      { status: 403 }
+    );
+  }
 
-    //step 3:cache it for next time, with a 5 minute TTL
-    console.log("Caching URL in redis for 5 minutes");
-    await redis.set(`shortcode:${shortCode}`, url.originalUrl, "EX", 300);
+  // Row exists and is active, but its expiry date has passed.
+  // 410 Gone = "this used to work, but is intentionally no longer available"
+  // (different from 404, which means "never existed").
+  if (url.expiresAt && url.expiresAt < new Date()) {
+    return NextResponse.json(
+      { error: "This link has expired" },
+      { status: 410 }
+    );
+  }
 
-    return NextResponse.redirect(url.originalUrl);
+  // STEP 3: We now know this link is valid and active —
+  // save it into Redis so the NEXT visit to this same short code
+  // hits the fast path instead of Postgres. Expires after 5 minutes (300s),
+  // so a future deactivation/expiry still gets respected reasonably soon.
+  console.log("Caching URL in redis for 5 minutes");
+  await redis.set(`shortcode:${shortCode}`, url.originalUrl, "EX", 300);
+
+  // STEP 4: Log this click for analytics — but deliberately WITHOUT await.
+  // This starts the database write in the background and does NOT
+  // make the visitor wait for it to finish. The redirect below fires
+  // immediately, regardless of how long logClick takes internally.
+  logClick(url.id, req);
+
+  // STEP 5: Finally, send the visitor on their way.
+  return NextResponse.redirect(url.originalUrl);
 }
