@@ -14,4 +14,19 @@ model Url {
   isActive      Boolean   @default(true)
   expiresAt     DateTime?
   createdAt     DateTime  @default(now())
+
+  clicks        Click[]
+}
+
+model Click {
+  id        Int      @id @default(autoincrement())
+  urlId     Int
+  timestamp DateTime @default(now())
+  country   String?
+  browser   String?
+  device    String?
+  referrer  String?
+  ip        String?
+
+  url Url @relation(fields: [urlId], references: [id])
 }
