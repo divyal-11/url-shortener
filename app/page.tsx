@@ -8,12 +8,14 @@ export default function Home() {
   const [result, setResult] = useState<string | null>(null);
   const [shortCode, setShortCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setResult(null);
     setShortCode(null);
+    setCopied(false);
 
     const res = await fetch("/api/shorten", {
       method: "POST",
@@ -33,6 +35,13 @@ export default function Home() {
 
     setResult(data.shortUrl);
     setShortCode(data.shortCode);
+  }
+
+  async function handleCopy() {
+    if (!result) return;
+    await navigator.clipboard.writeText(result);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000); // reset the label after 2 seconds
   }
 
   return (
@@ -65,7 +74,13 @@ export default function Home() {
       {result && (
         <div>
           <p>
-            Short URL: <a href={result} target="_blank" rel="noopener noreferrer">{result}</a>
+            Short URL:{" "}
+            <a href={result} target="_blank" rel="noopener noreferrer">
+              {result}
+            </a>{" "}
+            <button onClick={handleCopy} style={{ padding: "4px 10px" }}>
+              {copied ? "Copied!" : "Copy"}
+            </button>
           </p>
           {shortCode && (
             <>
