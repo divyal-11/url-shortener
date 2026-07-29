@@ -6,12 +6,14 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [alias, setAlias] = useState("");
   const [result, setResult] = useState<string | null>(null);
+  const [shortCode, setShortCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setResult(null);
+    setShortCode(null);
 
     const res = await fetch("/api/shorten", {
       method: "POST",
@@ -30,6 +32,7 @@ export default function Home() {
     }
 
     setResult(data.shortUrl);
+    setShortCode(data.shortCode);
   }
 
   return (
@@ -60,9 +63,24 @@ export default function Home() {
       </form>
 
       {result && (
-        <p>
-          Short URL: <a href={result}>{result}</a>
-        </p>
+        <div>
+          <p>
+            Short URL: <a href={result}>{result}</a>
+          </p>
+          {shortCode && (
+            <>
+              <p>
+                <a href={`/analytics/${shortCode}`}>View Analytics</a>
+              </p>
+              <img
+                src={`/api/qr/${shortCode}`}
+                alt="QR code"
+                width={200}
+                height={200}
+              />
+            </>
+          )}
+        </div>
       )}
       {error && <p style={{ color: "red" }}>{error}</p>}
     </main>
