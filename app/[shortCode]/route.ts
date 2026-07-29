@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 import { logClick } from "@/lib/logClick";
@@ -25,7 +25,9 @@ export async function GET(
     });
 
     if (urlRecord) {
-      logClick(urlRecord.id, req); // still no await — stays fast
+      // after() keeps this running even after the redirect response is sent,
+      // so Vercel doesn't kill it mid-flight the way it can with a bare no-await call.
+      after(() => logClick(urlRecord.id, req));
     }
 
     return NextResponse.redirect(cachedUrl);
@@ -68,11 +70,9 @@ export async function GET(
   console.log("Caching URL in redis for 5 minutes");
   await redis.set(`shortcode:${shortCode}`, url.originalUrl, "EX", 300);
 
-  // STEP 4: Log this click for analytics — but deliberately WITHOUT await.
-  // This starts the database write in the background and does NOT
-  // make the visitor wait for it to finish. The redirect below fires
-  // immediately, regardless of how long logClick takes internally.
-  logClick(url.id, req);
+  // STEP 4: Log this click for analytics — using after() so Vercel
+  // keeps this alive long enough to finish, even after the redirect is sent.
+  after(() => logClick(url.id, req));
 
   // STEP 5: Finally, send the visitor on their way.
   return NextResponse.redirect(url.originalUrl);
