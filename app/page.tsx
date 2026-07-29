@@ -65,7 +65,7 @@ export default function Home() {
       {result && (
         <div>
           <p>
-            Short URL: <a href={result}>{result}</a>
+            Short URL: <a href={result} target="_blank" rel="noopener noreferrer">{result}</a>
           </p>
           {shortCode && (
             <>
