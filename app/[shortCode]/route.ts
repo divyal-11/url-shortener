@@ -17,6 +17,17 @@ export async function GET(
 
   if (cachedUrl) {
     console.log("Fetching URL from redis cache"); // cache hit
+    // Need the url's id to log a click, but Redis only stored the destination URL,
+    // not the id. So we do a quick lookup just for the id.
+    const urlRecord = await prisma.url.findUnique({
+      where: { shortCode },
+      select: { id: true },
+    });
+
+    if (urlRecord) {
+      logClick(urlRecord.id, req); // still no await — stays fast
+    }
+
     return NextResponse.redirect(cachedUrl);
   }
 
