@@ -2,17 +2,19 @@ import { prisma } from "@/lib/prisma";
 import { UAParser } from "ua-parser-js";
 
 async function getCountry(ip: string): Promise<string | null> {
-  // Loopback/local addresses can't be geolocated — skip the API call entirely
   if (ip === "Unknown" || ip === "::1" || ip.startsWith("127.")) {
+    console.log("Skipping geolocation for local/unknown IP:", ip);
     return null;
   }
 
   try {
+    console.log("Looking up country for IP:", ip);
     const res = await fetch(`http://ip-api.com/json/${ip}`);
     const data = await res.json();
+    console.log("ip-api response:", JSON.stringify(data));
     return data.country || null;
-  } catch {
-    // If the lookup fails for any reason, don't crash click logging over it
+  } catch (err) {
+    console.log("Geolocation lookup failed:", err);
     return null;
   }
 }
