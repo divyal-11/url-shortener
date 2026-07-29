@@ -1,6 +1,22 @@
 import { prisma } from "@/lib/prisma";
 import { UAParser } from "ua-parser-js";
 
+async function getCountry(ip: string): Promise<string | null> {
+  // Loopback/local addresses can't be geolocated — skip the API call entirely
+  if (ip === "Unknown" || ip === "::1" || ip.startsWith("127.")) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(`http://ip-api.com/json/${ip}`);
+    const data = await res.json();
+    return data.country || null;
+  } catch {
+    // If the lookup fails for any reason, don't crash click logging over it
+    return null;
+  }
+}
+
 // Records one click event for a given Url (by its database id).
 // Called WITHOUT await from the redirect route, so this runs
 // in the background and never delays the actual redirect.
@@ -26,6 +42,8 @@ export async function logClick(urlId: number, req: Request) {
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0] || "Unknown";
 
+  const country = await getCountry(ip);
+
   // Write one row into the new Click table, linked to its parent Url
   // via urlId (the foreign key we defined in schema.prisma).
   await prisma.click.create({
@@ -35,6 +53,7 @@ export async function logClick(urlId: number, req: Request) {
       device,
       referrer,
       ip,
+      country,
     },
   });
 }
