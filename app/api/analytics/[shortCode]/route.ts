@@ -31,12 +31,20 @@ export async function GET(
 
     // Top 5 referrers: bucket clicks by referrer, count each bucket, sort biggest first
     const topReferrers = await prisma.click.groupBy({
-        by: ["referrer"],
-        where: { urlId: url.id },
-        _count: { _all: true },
-        orderBy: { _count: { referrer: "desc" } },
-        take: 5,
-    });
+    by: ["referrer"],
+    where: { urlId: url.id },
+    _count: { id: true },              // ← changed from { _all: true }
+    orderBy: { _count: { id: "desc" } }, // ← changed from { _all: "desc" }
+    take: 5,
+});
+
+const topCountries = await prisma.click.groupBy({
+    by: ["country"],
+    where: { urlId: url.id },
+    _count: { id: true },              // ← changed from { _all: true }
+    orderBy: { _count: { id: "desc" } }, // ← changed from { _all: "desc" }
+    take: 5,
+});
 
     // Clicks over the last 7 days: fetch raw timestamps, then bucket by day ourselves
     const sevenDaysAgo = new Date();
@@ -61,9 +69,13 @@ export async function GET(
         shortCode: url.shortCode,
         totalClicks,
         uniqueVisitors,
-        topReferrers: topReferrers.map((r: { referrer: string | null; _count: { _all: number } }) => ({
+        topReferrers: topReferrers.map((r) => ({
             referrer: r.referrer || "Direct",
-            count: r._count._all,
+            count: r._count.id,
+        })),
+        topCountries: topCountries.map((c) => ({
+            country: c.country || "Unknown",
+            count: c._count.id,
         })),
         clicksLast7Days: clicksByDay,
     });

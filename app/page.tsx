@@ -70,7 +70,9 @@ export default function Home() {
           {shortCode && (
             <>
               <p>
-                <a href={`/analytics/${shortCode}`}>View Analytics</a>
+                <a href={`/analytics/${shortCode}`} target="_blank" rel="noopener noreferrer">
+                  View Analytics
+                </a>
               </p>
               <img
                 src={`/api/qr/${shortCode}`}

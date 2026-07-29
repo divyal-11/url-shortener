@@ -8,6 +8,7 @@ interface AnalyticsData {
   totalClicks: number;
   uniqueVisitors: number;
   topReferrers: { referrer: string; count: number }[];
+  topCountries: { country: string; count: number }[];
   clicksLast7Days: Record<string, number>;
 }
 
@@ -45,6 +46,15 @@ export default function AnalyticsPage() {
         {data.topReferrers.map((r, i) => (
           <li key={i}>
             {r.referrer}: {r.count}
+          </li>
+        ))}
+      </ul>
+
+      <h2>Top Countries</h2>
+      <ul>
+        {data.topCountries.map((c, i) => (
+          <li key={i}>
+            {c.country}: {c.count}
           </li>
         ))}
       </ul>
